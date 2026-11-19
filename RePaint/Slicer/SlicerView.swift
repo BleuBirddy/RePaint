@@ -166,7 +166,19 @@ struct SlicerView: View {
                         .buttonStyle(.bordered)
                 }
             } else {
-                Text(settingsSummary).font(.subheadline).foregroundStyle(.secondary)
+                // A button, not plain text: "Supports: off" read as a fact
+                // about the model, and gave no hint that it can be changed.
+                // The chevron and the tap lead straight to the setting.
+                Button { showingSettings = true } label: {
+                    HStack(spacing: 4) {
+                        Text(settingsSummary)
+                        Image(systemName: "chevron.right").font(.caption.weight(.semibold))
+                    }
+                    .font(.subheadline)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(.tint)
+                .help("Change supports and filament swaps")
                 Button("Slice", systemImage: "square.3.layers.3d") {
                     Task {
                         await model.slice()
