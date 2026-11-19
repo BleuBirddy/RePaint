@@ -43,8 +43,9 @@ RePaint/App/            App entry and the two-tab root view
 RePaint/Painter/        Painter screen, state, and its engine (image → height
                         grid, light model, swap-layer search, STL writer)
 RePaint/Slicer/         Slicer screen, 3D view, layer preview, G-code file
-RePaint/Slicer/Engine/  STL reader, layer cutting, walls and infill, G-code
-                        writer, and the small C doorway to Clipper2
+RePaint/Slicer/Engine/  STL reader, model transform and Lay flat, layer
+                        cutting, walls and infill, G-code writer, and the
+                        small C doorway to Clipper2
 RePaint/Vendor/Clipper2 The Clipper2 polygon library (C++), copied in unchanged
 RePaintTests/           Painter and slicer engine checks, the squid reference print
 ```
@@ -56,6 +57,8 @@ separate project, McSlicer, and was folded in the same day.
 
 - [x] Open binary and ASCII STL files
 - [x] Show the model on the print bed in 3D, with its size and a warning if it doesn't fit
+- [x] Orient and size the model before slicing: rotate about X, Y and Z, scale, move on the bed, sink into or lift off the bed, centre, drop to bed, undo and reset
+- [x] Lay flat: picks a way up automatically (a flat side down with the least support; a model with no flat side is laid low) and says what it chose
 - [x] Slice: walls, solid top and bottom, sparse line infill, skirt
 - [x] Supports: off, from the bed only, or everywhere, with an overhang angle
 - [x] Filament swaps at chosen layers (AMS slot per swap); the Painter fills them in from its print plan
@@ -73,6 +76,12 @@ and its own start sequence (bed levelling, nozzle wipe) is not in here. The
 AMS load and swap commands (`M620`, `T`, `M621`) follow what Bambu owners
 describe on Bambu's forum and are untested too; they don't flush the old
 colour out, so the first lines after a swap come out mixed.
+
+Lay flat is a rule of thumb, not an optimiser. It weighs bed contact, support
+and height; it knows nothing about which face should look good, layer
+strength, or fitting several parts on the bed. There is one model on the bed at
+a time, and it is moved with numbers and buttons, not by dragging it in the 3D
+view.
 
 Supports are the simple kind: straight columns under overhangs, no bridge
 detection, no tree supports, no dense top layer. Not done at all: bridges,

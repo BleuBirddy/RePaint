@@ -4,7 +4,8 @@ import SwiftUI
 /// what it is, with a slider to move up and down through the print.
 struct LayerPreview: View {
     let result: SliceResult
-    let mesh: Mesh
+    /// The box around the model as it was sliced, to frame the drawing.
+    let placement: ModelTransform.Placement
     @State private var layer = 0.0
 
     private var index: Int { min(Int(layer), result.layers.count - 1) }
@@ -61,7 +62,7 @@ struct LayerPreview: View {
     }
 
     private func draw(_ layer: SlicedLayer, in context: inout GraphicsContext, size: CGSize) {
-        guard let bounds = mesh.bounds else { return }
+        let bounds = placement
         // Fit the model, plus room for the skirt, into the view.
         let margin = result.settings.skirtDistance + 3
         let minX = Double(bounds.min.x) - margin, maxX = Double(bounds.max.x) + margin

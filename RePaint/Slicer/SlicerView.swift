@@ -10,6 +10,7 @@ struct SlicerView: View {
     @State private var documentToSave: GCodeDocument?
     @State private var isSaving = false
     @State private var showingSettings = false
+    @State private var showingTransform = false
 
     /// iOS knows ".stl" as a type; `.data` is only a fallback so the picker
     /// still opens if a future system forgets it.
@@ -18,26 +19,38 @@ struct SlicerView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let scene = model.scene, let mesh = model.mesh {
-                    VStack(spacing: 0) {
-                        if let result = model.result {
-                            Picker("View", selection: $showingLayers) {
-                                Text("Model").tag(false)
-                                Text("Layers").tag(true)
-                            }
-                            .pickerStyle(.segmented)
-                            .padding(.horizontal)
-                            .padding(.vertical, 8)
+                if let scene = model.scene, let mesh = model.mesh, let placement = model.placement {
+                    HStack(spacing: 0) {
+                        VStack(spacing: 0) {
+                            if let result = model.result {
+                                Picker("View", selection: $showingLayers) {
+                                    Text("Model").tag(false)
+                                    Text("Layers").tag(true)
+                                }
+                                .pickerStyle(.segmented)
+                                .padding(.horizontal)
+                                .padding(.vertical, 8)
 
-                            if showingLayers {
-                                LayerPreview(result: result, mesh: mesh)
+                                if showingLayers {
+                                    LayerPreview(result: result, placement: placement)
+                                } else {
+                                    modelView(scene)
+                                }
                             } else {
                                 modelView(scene)
                             }
-                        } else {
-                            modelView(scene)
+                            bottomBar(mesh, placement)
                         }
-                        bottomBar(mesh)
+                        // The Mac gets a plain side column, not `.inspector`:
+                        // with an inspector the window jumped to a taller
+                        // size (off the bottom of the screen) whenever the
+                        // layout changed, for example after slicing.
+                        #if os(macOS)
+                        if showingTransform {
+                            Divider()
+                            TransformPanel(model: model).frame(width: 300)
+                        }
+                        #endif
                     }
                 } else {
                     ContentUnavailableView {
@@ -63,9 +76,22 @@ struct SlicerView: View {
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
+            #if os(iOS)
+            // A column beside the model on an iPad; on an iPhone the system
+            // turns it into a sheet (kept half height by TransformPanel, so
+            // the model stays in view above it).
+            .inspector(isPresented: $showingTransform) {
+                TransformPanel(model: model)
+                    .inspectorColumnWidth(min: 260, ideal: 300, max: 360)
+            }
+            #endif
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Open STL", systemImage: "folder") { isPickingFile = true }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Orient and size", systemImage: "rotate.3d") { showingTransform.toggle() }
+                        .disabled(model.mesh == nil)
                 }
                 ToolbarItem(placement: .primaryAction) {
                     Button("Slice settings", systemImage: "slider.horizontal.3") { showingSettings = true }
@@ -85,6 +111,9 @@ struct SlicerView: View {
         .onChange(of: model.result == nil) { _, gone in if gone { showingLayers = false } }
         // A new model has no layers yet, so go back to the 3D view.
         .onChange(of: model.loadCount) { showingLayers = false }
+        // Turning the model while looking at flat layers would show nothing
+        // happening; the 3D view is where the change is visible.
+        .onChange(of: model.transform) { showingLayers = false }
         .fileExporter(isPresented: $isSaving, document: documentToSave,
                       contentType: GCodeDocument.gcodeType,
                       defaultFilename: model.gcodeFileName) { result in
@@ -116,9 +145,10 @@ struct SlicerView: View {
     }
 
     @ViewBuilder
-    private func bottomBar(_ mesh: Mesh) -> some View {
+    private func bottomBar(_ mesh: Mesh, _ placement: ModelTransform.Placement) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            ModelInfo(name: model.fileName ?? "", mesh: mesh, bed: model.bed)
+            ModelInfo(name: model.fileName ?? "", triangleCount: mesh.triangleCount,
+                      placement: placement, bed: model.bed)
 
             if model.isSlicing {
                 ProgressView(value: model.sliceProgress) { Text("Slicing…") }
@@ -144,7 +174,7 @@ struct SlicerView: View {
                     }
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(!model.bed.fits(mesh))
+                .disabled(!model.isOnBed)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -157,27 +187,41 @@ struct SlicerView: View {
 /// bigger than the printer.
 private struct ModelInfo: View {
     let name: String
-    let mesh: Mesh
+    let triangleCount: Int
+    let placement: ModelTransform.Placement
     let bed: Bed
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.headline).lineLimit(1)
-            Text("\(mesh.triangleCount.formatted()) triangles · \(sizeText) mm")
+            Text("\(triangleCount.formatted()) triangles · \(sizeText) mm")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            if !bed.fits(mesh) {
-                Label("Too big for the \(Int(bed.width)) × \(Int(bed.depth)) × \(Int(bed.height)) mm build volume",
-                      systemImage: "exclamationmark.triangle.fill")
-                    .font(.subheadline)
-                    .foregroundStyle(.orange)
+            if !bed.fits(size: placement.size) {
+                warning("Too big for the \(Int(bed.width)) × \(Int(bed.depth)) × \(Int(bed.height)) mm build volume")
+            } else if !bed.contains(placement) {
+                // It would fit; it has only been moved or lifted too far.
+                warning("Part of the model is outside the build volume. Move it back or centre it.")
+            } else if placement.min.z < -0.001 {
+                warning("The lowest \((-placement.min.z).formatted(.number.precision(.fractionLength(1)))) mm is below the bed and won't be printed.")
             }
         }
     }
 
-    private var sizeText: String {
-        let s = mesh.size
-        return [s.x, s.y, s.z]
+    private func warning(_ text: String) -> some View {
+        Label(text, systemImage: "exclamationmark.triangle.fill")
+            .font(.subheadline)
+            .foregroundStyle(.orange)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var sizeText: String { placement.size.millimetres }
+}
+
+extension SIMD3<Float> {
+    /// "12.0 × 30.5 × 8.2", for showing a size.
+    var millimetres: String {
+        [x, y, z]
             .map { $0.formatted(.number.precision(.fractionLength(1))) }
             .joined(separator: " × ")
     }
