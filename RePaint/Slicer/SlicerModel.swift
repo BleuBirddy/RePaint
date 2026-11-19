@@ -16,7 +16,11 @@ final class SlicerModel {
     private(set) var fileName: String?
     private(set) var isLoading = false
 
-    private(set) var result: SliceResult?
+    private(set) var result: SliceResult? {
+        // The green supports in the 3D view belong to a slice; when the
+        // slice goes (new model, new setting, model turned) so do they.
+        didSet { if result == nil, let scene { MeshScene.setSupports([], in: scene) } }
+    }
     private(set) var isSlicing = false
     private(set) var sliceProgress = 0.0
 
@@ -25,7 +29,12 @@ final class SlicerModel {
     /// Changing any setting throws the sliced layers away: they were made
     /// with the old settings and would no longer match what is shown.
     var settings = SliceSettings() {
-        didSet { if settings != oldValue { result = nil } }
+        didSet {
+            guard settings != oldValue else { return }
+            result = nil
+            // The red overhang tint in the 3D view follows the support angle.
+            if let scene { MeshScene.setOverhangAngle(settings.supportThresholdAngle, in: scene) }
+        }
     }
     /// How the model is turned, sized and placed. Changing it throws the
     /// sliced layers away for the same reason a settings change does.
@@ -119,7 +128,10 @@ final class SlicerModel {
             layFlatReport = nil
             transform = .identity
             updatePlacement()
-            scene = placement.map { MeshScene.make(mesh: parsed, placement: $0, bed: bed) }
+            scene = placement.map {
+                MeshScene.make(mesh: parsed, placement: $0, bed: bed,
+                               overhangAngle: newSettings.supportThresholdAngle)
+            }
             fileName = name
             settings = newSettings
             isPainting = painting
@@ -202,11 +214,11 @@ final class SlicerModel {
         let transform = transform
         let bed = bed
         let load = loadCount
-        let sliced = await Task.detached {
+        let (sliced, walls) = await Task.detached {
             // Moving every vertex of a big model takes a moment, so it is
             // done here, once per slice, not on every nudge of a control.
             let placed = transform.applied(to: mesh, on: bed)
-            return Slicer.slice(mesh: placed, settings: settings) { fraction in
+            let sliced = Slicer.slice(mesh: placed, settings: settings) { fraction in
                 // The slicer reports from its worker threads; the screen may
                 // only be touched from the main one.
                 Task { @MainActor in
@@ -214,12 +226,19 @@ final class SlicerModel {
                     self.sliceProgress = max(self.sliceProgress, fraction)
                 }
             }
+            return (sliced, Supports.previewWalls(for: sliced))
         }.value
         // If the model or a setting changed while slicing, these layers are
         // already out of date; showing them would be a lie.
         if transform == self.transform, settings == self.settings, load == loadCount {
             result = sliced
+            if let scene { MeshScene.setSupports(walls, in: scene) }
         }
+    }
+
+    /// Whether the last slice built any supports (for the 3D view's legend).
+    var hasSupports: Bool {
+        result?.layers.contains { $0.paths.contains { $0.kind == .support } } ?? false
     }
 
     /// The finished G-code as a file ready to save, or nil before slicing.

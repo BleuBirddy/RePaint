@@ -133,6 +133,28 @@ struct SlicerView: View {
 
     private func modelView(_ scene: SCNScene) -> some View {
         SceneView(scene: scene, options: [.allowsCameraControl, .autoenablesDefaultLighting])
+            // Says what the colours on the model mean. Without it the red
+            // looks like a rendering fault.
+            .overlay(alignment: .topLeading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    legend(.red, "Overhang flatter than \(Int(model.settings.supportThresholdAngle))°"
+                           + (model.settings.supportMode == .off ? " (supports are off)" : ""))
+                    if model.hasSupports { legend(.green, "Supports") }
+                }
+                .font(.caption)
+                .padding(8)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
+                .padding(8)
+                // Let drags on the legend still orbit the model.
+                .allowsHitTesting(false)
+            }
+    }
+
+    private func legend(_ color: Color, _ text: String) -> some View {
+        HStack(spacing: 6) {
+            Circle().fill(color).frame(width: 8, height: 8)
+            Text(text)
+        }
     }
 
     /// One line saying what the next slice will do, so the choices made in

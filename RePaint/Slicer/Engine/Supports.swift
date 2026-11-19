@@ -61,4 +61,29 @@ nonisolated enum Supports {
             + Fill.lines(in: inner, spacing: s.supportSpacing, angle: 0)
                 .map { Extrusion(kind: .support, points: $0, closed: false) }
     }
+
+    /// The supports of a finished slice as upright walls, for drawing them
+    /// in 3D: every support outline of every layer, stood up to that
+    /// layer's height. Triangles, three corners each, in bed coordinates.
+    ///
+    /// Only the outlines, not the lines inside: stacked up they already
+    /// show exactly where each column stands, and the inside lines would
+    /// multiply the triangle count for nothing.
+    static func previewWalls(for result: SliceResult) -> [SIMD3<Float>] {
+        var walls = [SIMD3<Float>]()
+        for layer in result.layers {
+            let top = Float(layer.z), bottom = Float(layer.z - layer.height)
+            for path in layer.paths where path.kind == .support && path.closed {
+                let n = path.points.count
+                guard n >= 2 else { continue }
+                for i in 0..<n {
+                    let a = path.points[i], b = path.points[(i + 1) % n]
+                    let ax = Float(a.mmX), ay = Float(a.mmY), bx = Float(b.mmX), by = Float(b.mmY)
+                    walls += [[ax, ay, bottom], [bx, by, bottom], [bx, by, top],
+                              [ax, ay, bottom], [bx, by, top], [ax, ay, top]]
+                }
+            }
+        }
+        return walls
+    }
 }

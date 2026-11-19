@@ -264,4 +264,27 @@ final class SlicerTests: XCTestCase {
         XCTAssertEqual(painting.swaps.map(\.layer), [painter.layerNumber(for: 1), painter.layerNumber(for: 2)])
         XCTAssertEqual(painting.swaps.map(\.name), painter.filaments.dropFirst().map(\.name))
     }
+
+    /// The 3D view draws supports from these walls. A table on one leg,
+    /// supported everywhere: the walls must stand under the table top,
+    /// between the bed and its underside, and vanish with supports off.
+    func testSupportPreviewWalls() {
+        let top = boxMesh(from: [108, 108, 20], to: [148, 148, 24])
+        let leg = boxMesh(from: [123, 123, 0], to: [133, 133, 20])
+        let table = Mesh(vertices: top.vertices + leg.vertices)
+        var s = SliceSettings()
+        s.supportMode = .everywhere
+        let walls = Supports.previewWalls(for: Slicer.slice(mesh: table, settings: s))
+        XCTAssertFalse(walls.isEmpty)
+        XCTAssertEqual(walls.count % 3, 0)
+        let box = Mesh(vertices: walls).bounds!
+        XCTAssertEqual(box.min.z, 0, accuracy: 1e-4)
+        XCTAssertLessThanOrEqual(box.max.z, 20)
+        XCTAssertGreaterThan(box.max.z, 18)
+        XCTAssertGreaterThanOrEqual(box.min.x, 108)
+        XCTAssertLessThanOrEqual(box.max.x, 148)
+
+        s.supportMode = .off
+        XCTAssertTrue(Supports.previewWalls(for: Slicer.slice(mesh: table, settings: s)).isEmpty)
+    }
 }

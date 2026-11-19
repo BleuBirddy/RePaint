@@ -6,13 +6,15 @@ enum MeshScene {
     /// `mesh` is the model as it is in its file. It is built once; turning,
     /// scaling and moving it afterwards only changes one matrix (see
     /// `place`), which stays instant however many triangles there are.
-    static func make(mesh: Mesh, placement: ModelTransform.Placement, bed: Bed) -> SCNScene {
+    static func make(mesh: Mesh, placement: ModelTransform.Placement, bed: Bed,
+                     overhangAngle: Double) -> SCNScene {
         let scene = SCNScene()
 
         // Printers call "up" Z; SceneKit calls it Y. Everything hangs off one
         // node that is tipped over, so the rest of the code can keep using
         // printer coordinates.
         let printer = SCNNode()
+        printer.name = printerName
         printer.eulerAngles.x = -.pi / 2
         // Put the middle of the bed at the scene's origin so the camera
         // orbits around it.
@@ -35,10 +37,74 @@ enum MeshScene {
         cameraNode.look(at: SCNVector3(0, placement.size.z / 2, 0))
         scene.rootNode.addChildNode(cameraNode)
 
+        setOverhangAngle(overhangAngle, in: scene)
         return scene
     }
 
     private static let modelName = "model"
+    private static let printerName = "printer"
+    private static let supportsName = "supports"
+
+    // MARK: - Overhang tint
+
+    /// Paints the model's overhanging surfaces red, on the graphics card.
+    ///
+    /// Doing it there, per pixel, means it follows the model as it is turned
+    /// with no work at all on our side, even at 100,000 triangles. The rule
+    /// is the one Lay flat uses: a surface facing down, flatter than the
+    /// support angle, and not resting on the bed. (The slicer itself decides
+    /// supports layer by layer, so the two agree closely but not exactly.)
+    ///
+    /// In the scene "up" is Y and the bed is at Y = 0 (see `make`).
+    private static let overhangShader = """
+    #pragma arguments
+    float overhangCos;
+    #pragma body
+    float3 worldNormal = normalize((scn_frame.inverseViewTransform * float4(_surface.normal, 0.0)).xyz);
+    float3 worldPoint = (scn_frame.inverseViewTransform * float4(_surface.position, 1.0)).xyz;
+    if (-worldNormal.y > overhangCos && worldPoint.y > 0.3) {
+        _surface.diffuse.rgb = mix(_surface.diffuse.rgb, float3(0.86, 0.12, 0.18), 0.85);
+    }
+    """
+
+    /// `degrees` is the support angle from the slice settings, measured up
+    /// from the bed.
+    static func setOverhangAngle(_ degrees: Double, in scene: SCNScene) {
+        let material = scene.rootNode.childNode(withName: modelName, recursively: true)?
+            .geometry?.firstMaterial
+        // A surface leaning `degrees` up from flat has a normal that far
+        // from straight down.
+        material?.setValue(Float(cos(min(max(degrees, 1), 89) * .pi / 180)), forKey: "overhangCos")
+    }
+
+    // MARK: - Supports
+
+    /// Shows the supports of a finished slice as see-through green walls, or
+    /// removes them when `walls` is empty. `walls` are triangles in bed
+    /// coordinates (see `Supports.previewWalls`).
+    static func setSupports(_ walls: [SIMD3<Float>], in scene: SCNScene) {
+        guard let printer = scene.rootNode.childNode(withName: printerName, recursively: true) else { return }
+        printer.childNode(withName: supportsName, recursively: false)?.removeFromParentNode()
+        guard !walls.isEmpty else { return }
+
+        let geometry = SCNGeometry(
+            sources: [SCNGeometrySource(vertices: walls.map { SCNVector3($0) })],
+            elements: [SCNGeometryElement(indices: Array(0..<UInt32(walls.count)), primitiveType: .triangles)])
+        let material = SCNMaterial()
+        material.diffuse.contents = CGColor(red: 0.2, green: 0.8, blue: 0.35, alpha: 1)
+        // Flat colour needs no normals, and see-through keeps the model
+        // visible behind its scaffolding.
+        material.lightingModel = .constant
+        material.transparency = 0.45
+        material.isDoubleSided = true
+        // Otherwise the nearest wall hides the ones behind it and the
+        // columns look like solid blocks.
+        material.writesToDepthBuffer = false
+        geometry.materials = [material]
+        let node = SCNNode(geometry: geometry)
+        node.name = supportsName
+        printer.addChildNode(node)
+    }
 
     /// Moves the model already in the scene to a new pose.
     static func place(_ placement: ModelTransform.Placement, in scene: SCNScene) {
@@ -110,6 +176,7 @@ enum MeshScene {
         material.diffuse.contents = CGColor(red: 0.95, green: 0.55, blue: 0.15, alpha: 1)
         // STL files with inside-out triangles would otherwise show holes.
         material.isDoubleSided = true
+        material.shaderModifiers = [.surface: overhangShader]
         geometry.materials = [material]
         return SCNNode(geometry: geometry)
     }

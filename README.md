@@ -59,6 +59,7 @@ separate project, McSlicer, and was folded in the same day.
 - [x] Show the model on the print bed in 3D, with its size and a warning if it doesn't fit
 - [x] Orient and size the model before slicing: rotate about X, Y and Z, scale, move on the bed, sink into or lift off the bed, centre, drop to bed, undo and reset
 - [x] Lay flat: picks a way up automatically (a flat side down with the least support; a model with no flat side is laid low) and says what it chose
+- [x] See supports in 3D: overhangs are tinted red on the model as it is turned, and after slicing the supports stand under it as green columns
 - [x] Slice: walls, solid top and bottom, sparse line infill, skirt
 - [x] Supports: off, from the bed only, or everywhere, with an overhang angle
 - [x] Filament swaps at chosen layers (AMS slot per swap); the Painter fills them in from its print plan
