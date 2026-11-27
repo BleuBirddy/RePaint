@@ -12,10 +12,6 @@ struct SlicerView: View {
     @State private var showingSettings = false
     @State private var showingTransform = false
 
-    /// iOS knows ".stl" as a type; `.data` is only a fallback so the picker
-    /// still opens if a future system forgets it.
-    private let stlType = UTType(filenameExtension: "stl") ?? .data
-
     var body: some View {
         NavigationStack {
             Group {
@@ -75,8 +71,6 @@ struct SlicerView: View {
             // model. (The Mac has no such setting.)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
-            #endif
-            #if os(iOS)
             // A column beside the model on an iPad; on an iPhone the system
             // turns it into a sheet (kept half height by TransformPanel, so
             // the model stays in view above it).
@@ -98,7 +92,7 @@ struct SlicerView: View {
                 }
             }
         }
-        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [stlType]) { result in
+        .fileImporter(isPresented: $isPickingFile, allowedContentTypes: [.stlModel]) { result in
             switch result {
             case .success(let url):
                 Task { await model.open(url) }
@@ -228,7 +222,7 @@ private struct ModelInfo: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(name).font(.headline).lineLimit(1)
-            Text("\(triangleCount.formatted()) triangles · \(sizeText) mm")
+            Text("\(triangleCount.formatted()) triangles · \(placement.size.millimetres) mm")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             if !bed.fits(size: placement.size) {
@@ -243,13 +237,21 @@ private struct ModelInfo: View {
     }
 
     private func warning(_ text: String) -> some View {
+        WarningLabel(text: text, font: .subheadline)
+    }
+}
+
+/// An orange warning line that wraps instead of being cut off.
+private struct WarningLabel: View {
+    let text: String
+    let font: Font
+
+    var body: some View {
         Label(text, systemImage: "exclamationmark.triangle.fill")
-            .font(.subheadline)
+            .font(font)
             .foregroundStyle(.orange)
             .fixedSize(horizontal: false, vertical: true)
     }
-
-    private var sizeText: String { placement.size.millimetres }
 }
 
 extension SIMD3<Float> {
@@ -281,11 +283,7 @@ private struct SliceSummary: View {
     }
 
     private func warning(_ text: String) -> some View {
-        Label(text, systemImage: "exclamationmark.triangle.fill")
-            .font(.footnote)
-            .foregroundStyle(.orange)
-            // Let long warnings wrap instead of being cut off.
-            .fixedSize(horizontal: false, vertical: true)
+        WarningLabel(text: text, font: .footnote)
     }
 
     private var grams: String { result.filamentGrams.formatted(.number.precision(.fractionLength(1))) }

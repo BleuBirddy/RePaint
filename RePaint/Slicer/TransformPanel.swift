@@ -130,15 +130,9 @@ struct TransformPanel: View {
 
     private var position: some View {
         Section {
-            NumberRow(title: "X", unit: "mm", step: 5, digits: 1,
-                      value: Binding(get: { model.transform.offset.x },
-                                     set: { new in model.change { $0.offset.x = new } }))
-            NumberRow(title: "Y", unit: "mm", step: 5, digits: 1,
-                      value: Binding(get: { model.transform.offset.y },
-                                     set: { new in model.change { $0.offset.y = new } }))
-            NumberRow(title: "Above bed", unit: "mm", step: 1, digits: 1,
-                      value: Binding(get: { model.transform.lift },
-                                     set: { new in model.change { $0.lift = new } }))
+            NumberRow(title: "X", unit: "mm", step: 5, digits: 1, value: transformBinding(\.offset.x))
+            NumberRow(title: "Y", unit: "mm", step: 5, digits: 1, value: transformBinding(\.offset.y))
+            NumberRow(title: "Above bed", unit: "mm", step: 1, digits: 1, value: transformBinding(\.lift))
             HStack {
                 Button("Centre on bed", systemImage: "scope") { model.change { $0.centreOnBed() } }
                     .disabled(model.transform.offset == .zero)
@@ -151,6 +145,13 @@ struct TransformPanel: View {
         } footer: {
             PanelNote("X and Y are measured from the middle of the bed to the middle of the model. A negative height sinks the model into the bed; the part below is not printed.")
         }
+    }
+
+    /// Reads one number of the transform and writes it back through
+    /// `model.change`, so every edit can be undone.
+    private func transformBinding(_ path: WritableKeyPath<ModelTransform, Float>) -> Binding<Float> {
+        Binding(get: { model.transform[keyPath: path] },
+                set: { new in model.change { $0[keyPath: path] = new } })
     }
 }
 

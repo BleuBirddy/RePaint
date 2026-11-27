@@ -245,7 +245,7 @@ final class SlicerModel {
     func gcodeDocument() async -> GCodeDocument? {
         guard let result else { return nil }
         let printer = printer
-        let name = fileName ?? "model"
+        let name = modelName
         let text = await Task.detached {
             GCodeWriter.write(result, printer: printer, modelName: name)
         }.value
@@ -254,8 +254,10 @@ final class SlicerModel {
 
     /// "benchy.stl" → "benchy.gcode"
     var gcodeFileName: String {
-        ((fileName ?? "model") as NSString).deletingPathExtension + ".gcode"
+        (modelName as NSString).deletingPathExtension + ".gcode"
     }
+
+    private var modelName: String { fileName ?? "model" }
 }
 
 /// What the Painter tab hands to the Slicer.

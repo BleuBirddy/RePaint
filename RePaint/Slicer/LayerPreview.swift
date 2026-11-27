@@ -62,11 +62,10 @@ struct LayerPreview: View {
     }
 
     private func draw(_ layer: SlicedLayer, in context: inout GraphicsContext, size: CGSize) {
-        let bounds = placement
         // Fit the model, plus room for the skirt, into the view.
         let margin = result.settings.skirtDistance + 3
-        let minX = Double(bounds.min.x) - margin, maxX = Double(bounds.max.x) + margin
-        let minY = Double(bounds.min.y) - margin, maxY = Double(bounds.max.y) + margin
+        let minX = Double(placement.min.x) - margin, maxX = Double(placement.max.x) + margin
+        let minY = Double(placement.min.y) - margin, maxY = Double(placement.max.y) + margin
         let scale = min(size.width / (maxX - minX), size.height / (maxY - minY))
         let left = (size.width - (maxX - minX) * scale) / 2
         let top = (size.height - (maxY - minY) * scale) / 2
