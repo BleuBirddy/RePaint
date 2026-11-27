@@ -207,7 +207,7 @@ struct PainterView: View {
         } header: {
             Text("Filaments, bottom to top")
         } footer: {
-            FooterText("TD is transmission distance in mm. Brand libraries list it, or print a step wedge to measure your own spool. Changing a start layer turns automatic picking off.")
+            WrappingText("TD is transmission distance in mm. Brand libraries list it, or print a step wedge to measure your own spool. Changing a start layer turns automatic picking off.")
         }
     }
 
@@ -256,7 +256,7 @@ struct PainterView: View {
 
     private func colorBinding(_ f: Binding<Filament>) -> Binding<CGColor> {
         Binding(
-            get: { CGColor(srgbRed: f.wrappedValue.r, green: f.wrappedValue.g, blue: f.wrappedValue.b, alpha: 1) },
+            get: { f.wrappedValue.cgColor },
             set: { color in
                 let srgb = color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!,
                                            intent: .defaultIntent, options: nil) ?? color
@@ -274,7 +274,7 @@ struct PainterView: View {
             ForEach(Array(model.filaments.enumerated()), id: \.element.id) { i, f in
                 HStack {
                     Circle()
-                        .fill(Color(cgColor: CGColor(srgbRed: f.r, green: f.g, blue: f.b, alpha: 1)))
+                        .fill(Color(cgColor: f.cgColor))
                         .overlay(Circle().stroke(.secondary.opacity(0.4)))
                         .frame(width: 16, height: 16)
                     Text(f.name)
@@ -297,7 +297,7 @@ struct PainterView: View {
         } header: {
             Text("Print plan")
         } footer: {
-            FooterText("In Bambu Studio, set layer height and first layer height to the same value. Slice, drag the layer slider to each layer above, right-click the handle, choose Change filament, and pick that AMS slot.")
+            WrappingText("In Bambu Studio, set layer height and first layer height to the same value. Slice, drag the layer slider to each layer above, right-click the handle, choose Change filament, and pick that AMS slot.")
         }
     }
 
@@ -313,7 +313,7 @@ struct PainterView: View {
             } label: {
                 Label("Export STL", systemImage: "cube")
             }
-            .disabled(model.grid == nil || model.isWorking)
+            .disabled(!canExport)
 
             if let onSlice {
                 Button {
@@ -325,27 +325,16 @@ struct PainterView: View {
                 } label: {
                     Label("Open in Slicer", systemImage: "square.3.layers.3d")
                 }
-                .disabled(model.grid == nil || model.isWorking)
+                .disabled(!canExport)
             }
         } footer: {
-            FooterText("Print it flat with the base on the plate. The picture is viewed from the top, where thin areas let the darker layers show through.")
+            WrappingText("Print it flat with the base on the plate. The picture is viewed from the top, where thin areas let the darker layers show through.")
         }
     }
+
+    private var canExport: Bool { model.grid != nil && !model.isWorking }
 }
 
 #Preview {
     PainterView()
-}
-
-/// Section footer text that wraps. On the Mac a long single-line Text keeps
-/// its full one-line width, which made the whole settings column wider than
-/// the window and cut off both edges.
-private struct FooterText: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
 }

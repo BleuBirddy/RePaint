@@ -186,14 +186,11 @@ private struct NumberRow: View {
 }
 
 /// Small explanatory text that wraps inside the panel's narrow column
-/// instead of pushing it wider (the same Mac fix as in SlicerSettingsView).
+/// instead of pushing it wider (see `WrappingText`).
 private struct PanelNote: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
-        Text(text)
-            .font(.footnote)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
+        WrappingText(text).font(.footnote)
     }
 }

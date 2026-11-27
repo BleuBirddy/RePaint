@@ -119,15 +119,3 @@ struct SlicerSettingsView: View {
         model.settings.filamentSwaps.append(FilamentSwap(layer: layer, slot: slot))
     }
 }
-
-/// Footer text that wraps instead of pushing the form wider than its window
-/// (the Mac needs this; see the same fix in PainterView).
-private struct WrappingText: View {
-    let text: String
-    init(_ text: String) { self.text = text }
-    var body: some View {
-        Text(text)
-            .fixedSize(horizontal: false, vertical: true)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-}

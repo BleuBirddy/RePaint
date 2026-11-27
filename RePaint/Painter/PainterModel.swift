@@ -39,15 +39,15 @@ final class PainterModel {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        if let d = defaults.data(forKey: "filaments"),
+        if let d = defaults.data(forKey: Self.filamentsKey),
            let f = try? JSONDecoder().decode([Filament].self, from: d), f.count >= 2 {
             filaments = f
         } else {
             filaments = Filament.defaults
         }
-        if let d = defaults.data(forKey: "settings"),
+        if let d = defaults.data(forKey: Self.settingsKey),
            var s = try? JSONDecoder().decode(PaintSettings.self, from: d) {
-            s.cropLeft = 0; s.cropRight = 0; s.cropTop = 0; s.cropBottom = 0
+            s.resetCrop()
             settings = s
         } else {
             settings = PaintSettings()
@@ -55,10 +55,13 @@ final class PainterModel {
         loaded = true
     }
 
+    private static let filamentsKey = "filaments"
+    private static let settingsKey = "settings"
+
     private func persist() {
         guard loaded else { return }
-        if let d = try? JSONEncoder().encode(filaments) { defaults.set(d, forKey: "filaments") }
-        if let d = try? JSONEncoder().encode(settings) { defaults.set(d, forKey: "settings") }
+        if let d = try? JSONEncoder().encode(filaments) { defaults.set(d, forKey: Self.filamentsKey) }
+        if let d = try? JSONEncoder().encode(settings) { defaults.set(d, forKey: Self.settingsKey) }
     }
 
     var rebuildKey: RebuildKey {
@@ -79,7 +82,7 @@ final class PainterModel {
         }
         source = image
         sourceName = name
-        settings.cropLeft = 0; settings.cropRight = 0; settings.cropTop = 0; settings.cropBottom = 0
+        settings.resetCrop()
         sourceVersion += 1
     }
 
@@ -170,7 +173,7 @@ final class PainterModel {
     var sizeSummary: String {
         guard let g = grid else { return "" }
         let thick = Double(topLayer) * settings.layerHeight
-        let mb = Double(84 + 50 * Engine.triangleCount(g)) / 1_000_000
+        let mb = Double(Engine.stlByteCount(g)) / 1_000_000
         return String(format: "%.0f × %.0f mm · %.2f mm thick · %.0f MB STL", g.widthMM, g.heightMM, thick, mb)
     }
 

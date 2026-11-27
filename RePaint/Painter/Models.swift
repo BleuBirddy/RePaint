@@ -16,6 +16,7 @@ nonisolated struct Filament: Identifiable, Codable, Hashable, Sendable {
     var startLayer: Int
 
     var rgb: SIMD3<Double> { SIMD3(r, g, b) }
+    var cgColor: CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: 1) }
 
     static let defaults: [Filament] = [
         Filament(name: "Black", r: 0.08, g: 0.08, b: 0.08, td: 0.6, startLayer: 0),
@@ -37,6 +38,13 @@ nonisolated struct PaintSettings: Codable, Hashable, Sendable {
     var cropRight: Double = 0
     var cropTop: Double = 0
     var cropBottom: Double = 0
+
+    mutating func resetCrop() {
+        cropLeft = 0
+        cropRight = 0
+        cropTop = 0
+        cropBottom = 0
+    }
 }
 
 /// Lets non-Sendable Core Graphics values cross into background work.
@@ -45,6 +53,8 @@ nonisolated struct Box<T>: @unchecked Sendable {
 }
 
 extension UTType {
+    /// iOS knows ".stl" as a type; `.data` is only a fallback so the pickers
+    /// still open if a future system forgets it.
     nonisolated static let stlModel: UTType = UTType(filenameExtension: "stl", conformingTo: .data) ?? .data
 }
 

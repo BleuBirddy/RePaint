@@ -195,6 +195,11 @@ nonisolated enum Engine {
         4 * g.width * g.height + 4 * (g.width + g.height)
     }
 
+    /// Binary STL size: an 84-byte header, then 50 bytes per triangle.
+    static func stlByteCount(_ g: Grid) -> Int {
+        84 + 50 * triangleCount(g)
+    }
+
     /// A closed, watertight binary STL: textured top, flat bottom, four walls.
     static func stl(_ g: Grid, _ s: PaintSettings) -> Data {
         let w = g.width, h = g.height
@@ -221,7 +226,7 @@ nonisolated enum Engine {
         }
 
         let count = triangleCount(g)
-        var data = Data(count: 84 + 50 * count)
+        var data = Data(count: stlByteCount(g))
         data.withUnsafeMutableBytes { raw in
             guard let p = raw.baseAddress else { return }
             for (k, b) in Array("RePaint".utf8).enumerated() {
