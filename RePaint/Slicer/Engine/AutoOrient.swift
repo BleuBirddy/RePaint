@@ -222,7 +222,7 @@ nonisolated enum AutoOrient {
                     contact += areas[t]
                 } else {
                     overhang += areas[t]
-                    let middle = -simd_dot(down, vertices[t * 3] + vertices[t * 3 + 1] + vertices[t * 3 + 2]) / 3
+                    let middle = -simd_dot(down, cornerSum(t)) / 3
                     // `facing` turns the patch's area into its shadow on
                     // the bed, which is what a column of support stands on.
                     volume += areas[t] * facing * (middle - floor) * scale
@@ -238,7 +238,7 @@ nonisolated enum AutoOrient {
         func principalAxes() -> [SIMD3<Float>] {
             var middle = SIMD3<Double>.zero, weight = 0.0
             for t in areas.indices {
-                let c = SIMD3<Double>(vertices[t * 3] + vertices[t * 3 + 1] + vertices[t * 3 + 2]) / 3
+                let c = SIMD3<Double>(cornerSum(t)) / 3
                 middle += Double(areas[t]) * c
                 weight += Double(areas[t])
             }
@@ -246,7 +246,7 @@ nonisolated enum AutoOrient {
             middle /= weight
             var spread = simd_double3x3(0)
             for t in areas.indices {
-                let d = SIMD3<Double>(vertices[t * 3] + vertices[t * 3 + 1] + vertices[t * 3 + 2]) / 3 - middle
+                let d = SIMD3<Double>(cornerSum(t)) / 3 - middle
                 let a = Double(areas[t])
                 spread += simd_double3x3(columns: (a * d.x * d, a * d.y * d, a * d.z * d))
             }
@@ -268,6 +268,11 @@ nonisolated enum AutoOrient {
                 }
             }
             return [axes.columns.0, axes.columns.1, axes.columns.2].map { SIMD3<Float>(simd_normalize($0)) }
+        }
+
+        /// Triangle `t`'s three corners added together (three times its middle).
+        private func cornerSum(_ t: Int) -> SIMD3<Float> {
+            vertices[t * 3] + vertices[t * 3 + 1] + vertices[t * 3 + 2]
         }
     }
 }

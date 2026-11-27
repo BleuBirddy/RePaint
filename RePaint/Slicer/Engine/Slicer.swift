@@ -107,8 +107,9 @@ nonisolated enum Slicer {
 
         // Walls: the centre of the outer wall runs half a line width inside
         // the outline, so its outside edge lands on the model's surface.
-        // Each further wall is one line spacing further in. Inner walls first, outer last: the outer wall then has
-        // something to lean on and looks cleaner.
+        // Each further wall is one line spacing further in. Inner walls
+        // first, outer last: the outer wall then has something to lean on
+        // and looks cleaner.
         for n in stride(from: s.wallCount - 1, through: 0, by: -1) {
             let kind: PathKind = n == 0 ? .outerWall : .innerWall
             paths += Clip.offset(area, mm: -(w / 2 + Double(n) * gap))

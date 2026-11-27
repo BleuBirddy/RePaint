@@ -85,6 +85,8 @@ nonisolated enum GCodeWriter {
 
         let travelF = Int(s.travelSpeed * 60)
         let retractF = Int(s.retractSpeed * 60)
+        let retract = "G1 E-\(fixed(s.retractLength, 2)) F\(retractF)\n"
+        let unretract = "G1 E\(fixed(s.retractLength, 2)) F\(retractF)\n"
         var position: IntPoint?
         var retracted = false
 
@@ -95,7 +97,7 @@ nonisolated enum GCodeWriter {
                 // Pull back first so the old filament doesn't drool on the
                 // part while the printer is busy swapping.
                 if !retracted {
-                    out += "G1 E-\(fixed(s.retractLength, 2)) F\(retractF)\n"
+                    out += retract
                     retracted = true
                 }
                 out += "; FILAMENT CHANGE to slot \(swap.slot)\(swap.name.isEmpty ? "" : " (\(swap.name))")\n"
@@ -128,13 +130,13 @@ nonisolated enum GCodeWriter {
                     let limit = path.kind.isFill && lastKind == path.kind
                         ? retractOverMMInsideFill : retractOverMM
                     if hop > limit, !retracted {
-                        out += "G1 E-\(fixed(s.retractLength, 2)) F\(retractF)\n"
+                        out += retract
                         retracted = true
                     }
                     out += "G1 X\(mm(points[0].x)) Y\(mm(points[0].y)) F\(travelF)\n"
                 }
                 if retracted {
-                    out += "G1 E\(fixed(s.retractLength, 2)) F\(retractF)\n"
+                    out += unretract
                     retracted = false
                 }
 
@@ -160,7 +162,7 @@ nonisolated enum GCodeWriter {
         }
 
         // Pull back and lift off so the hot nozzle doesn't sit on the part.
-        out += "\nG1 E-\(fixed(s.retractLength, 2)) F\(retractF)\n"
+        out += "\n" + retract
         if let last = result.layers.last {
             out += "G1 Z\(fixed(min(last.z + 5, Double(printer.bed.height)), 3)) F600\n"
         }
